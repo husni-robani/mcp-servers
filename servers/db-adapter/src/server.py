@@ -25,7 +25,7 @@ _IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 
 server = Server("mcp-db")
 
-_pool = None
+_pool: asyncpg.Pool | None = None
 
 
 def _is_safe_identifier(name: str) -> bool:
@@ -139,8 +139,11 @@ async def _list_tables() -> list[TextContent]:
     if error:
         return [error]
 
+    pool = _pool
+    assert pool is not None
+
     schema = DB_SCHEMA
-    async with _pool.acquire() as conn:
+    async with pool.acquire() as conn:
         rows = await conn.fetch(
             f"SELECT table_name FROM information_schema.tables "
             f"WHERE table_schema = '{schema}' AND table_type = 'BASE TABLE' "
@@ -175,8 +178,11 @@ async def _describe_table(table_name: str) -> list[TextContent]:
     if error:
         return [error]
 
+    pool = _pool
+    assert pool is not None
+
     schema = DB_SCHEMA
-    async with _pool.acquire() as conn:
+    async with pool.acquire() as conn:
         exists = await conn.fetchval(
             f"SELECT COUNT(*) FROM information_schema.tables "
             f"WHERE table_schema = '{schema}' AND table_name = $1",
@@ -286,7 +292,10 @@ async def _run_select_query(query: str) -> list[TextContent]:
     if error:
         return [error]
 
-    async with _pool.acquire() as conn:
+    pool = _pool
+    assert pool is not None
+
+    async with pool.acquire() as conn:
         try:
             rows = await conn.fetch(query)
         except Exception as e:
